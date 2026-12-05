@@ -1,10 +1,12 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import {
+  assertStaticBearerConfigured,
   createHttpMcpApp,
   createHttpTransportConfigFromEnv,
   getAuthServerMetadataUrl,
   getHttpServerUrl,
+  isRequireStaticBearerEnabled,
   type HttpTransportConfig,
 } from '@/mcp/httpTransport.js';
 import process from 'node:process';
@@ -98,6 +100,38 @@ describe('HTTP MCP transport', () => {
     });
 
     expect(config.staticAuthToken).toBe('deploy-secret');
+    expect(config.requireStaticBearer).toBe(false);
+  });
+
+  it('requires a non-blank static bearer only when MCP_REQUIRE_BEARER is set', () => {
+    expect(isRequireStaticBearerEnabled({ MCP_REQUIRE_BEARER: 'true' })).toBe(true);
+    expect(isRequireStaticBearerEnabled({ MCP_REQUIRE_BEARER: 'yes' })).toBe(true);
+    expect(isRequireStaticBearerEnabled({ MCP_REQUIRE_BEARER: '1' })).toBe(true);
+    expect(isRequireStaticBearerEnabled({})).toBe(false);
+    expect(
+      createHttpTransportConfigFromEnv({
+        MCP_REQUIRE_BEARER: 'true',
+        MCP_AUTH_TOKEN: 'deploy-secret',
+      }).requireStaticBearer,
+    ).toBe(true);
+
+    expect(() =>
+      assertStaticBearerConfigured({ requireStaticBearer: true, staticAuthToken: '   ' }),
+    ).toThrow(/MCP_AUTH_TOKEN must be set/);
+    expect(() =>
+      assertStaticBearerConfigured({ requireStaticBearer: true, staticAuthToken: 'deploy-secret' }),
+    ).not.toThrow();
+  });
+
+  it('refuses to build the HTTP app when bearer auth is required and the token is blank', async () => {
+    await expect(
+      createHttpMcpApp(
+        createTestConfig({
+          requireStaticBearer: true,
+          staticAuthToken: ' ',
+        }),
+      ),
+    ).rejects.toThrow(/MCP_AUTH_TOKEN must be set/);
   });
 
   it('allows only loopback browser origins when MCP_CORS_ORIGINS is unset', async () => {

@@ -20,6 +20,7 @@
     "skills": "node build/scripts/skills.js",
     "sync": "tsx src/scripts/devSync.ts",
     "diagnose": "node build/scripts/diagnostics.js",
+    "smoke:azure-write": "tsx src/scripts/azureWriteSmoke.ts",
     "typecheck": "tsc --noEmit",
     "typecheck:mcp-apps": "tsc -p mcp-apps/tsconfig.json --noEmit",
     "check": "tsc --noEmit && tsc -p mcp-apps/tsconfig.json --noEmit && biome check \"{src,mcp-apps}/**/*.{ts,tsx,js,json,md,css,html}\"",
