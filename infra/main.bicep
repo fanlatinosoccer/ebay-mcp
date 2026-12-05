@@ -27,6 +27,11 @@ param imageTag string
 @minLength(8)
 param keyVaultUri string
 
+@description('Key Vault secret name for the write app MCP bearer (MCP_AUTH_TOKEN). Default ebay-mcp-rw-bearer is not the read-only app secret ebay-mcp-bearer. The secret value stays in Key Vault.')
+@minLength(1)
+@maxLength(127)
+param bearerSecretName string = 'ebay-mcp-rw-bearer'
+
 @description('Write-enabled Container App name.')
 param containerAppName string = 'fls-ebay-mcp-rw'
 
@@ -43,11 +48,12 @@ var vaultUri = endsWith(keyVaultUri, '/')
 var image = '${acrLoginServer}/${imageRepository}:${imageTag}'
 
 // Container App secret name, Key Vault secret name, and the env var it feeds.
-// The bearer API key is Key Vault secret ebay-mcp-bearer, exposed as MCP_AUTH_TOKEN.
+// MCP_AUTH_TOKEN is Key Vault secret bearerSecretName (default ebay-mcp-rw-bearer).
+// The read-only app keeps ebay-mcp-bearer. Do not point this binding at that secret.
 var keyVaultSecrets = [
   {
-    containerSecretName: 'ebay-mcp-bearer'
-    keyVaultSecretName: 'ebay-mcp-bearer'
+    containerSecretName: bearerSecretName
+    keyVaultSecretName: bearerSecretName
     envVar: 'MCP_AUTH_TOKEN'
   }
   {
@@ -212,4 +218,4 @@ resource containerApp 'Microsoft.App/containerApps@2025-01-01' = {
 output containerAppName string = containerApp.name
 output containerAppFqdn string = containerApp.properties.configuration.ingress.fqdn
 output mcpUrl string = 'https://${containerApp.properties.configuration.ingress.fqdn}/'
-output bearerSecretName string = 'ebay-mcp-bearer'
+output mcpAuthTokenSecretName string = bearerSecretName
