@@ -105,6 +105,8 @@ jobs:
         env:
           IMAGE_TAG: ${{ steps.tag.outputs.value }}
           KEY_VAULT_URI: ${{ vars.AZURE_KEY_VAULT_URI }}
+          # Write-app bearer only. Not the read-only secret ebay-mcp-bearer.
+          BEARER_SECRET_NAME: ebay-mcp-rw-bearer
         run: |
           set -euo pipefail
           az deployment group create \
@@ -114,6 +116,7 @@ jobs:
             --parameters \
               imageTag="${IMAGE_TAG}" \
               keyVaultUri="${KEY_VAULT_URI}" \
+              bearerSecretName="${BEARER_SECRET_NAME}" \
             --query properties.outputs \
             --output json
 
@@ -122,6 +125,7 @@ jobs:
         env:
           IMAGE_TAG: ${{ steps.tag.outputs.value }}
           KEY_VAULT_URI: ${{ vars.AZURE_KEY_VAULT_URI }}
+          BEARER_SECRET_NAME: ebay-mcp-rw-bearer
         run: |
           set -euo pipefail
           az deployment group what-if \
@@ -130,4 +134,5 @@ jobs:
             --template-file infra/main.bicep \
             --parameters \
               imageTag="${IMAGE_TAG}" \
-              keyVaultUri="${KEY_VAULT_URI}"
+              keyVaultUri="${KEY_VAULT_URI}" \
+              bearerSecretName="${BEARER_SECRET_NAME}"

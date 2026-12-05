@@ -34,8 +34,11 @@ describe('write Container App template', () => {
     expect(bicep).toContain('maxReplicas: 1');
     expect(bicep).toContain("path: '/health'");
     expect(bicep).toContain('allowInsecure: false');
-    expect(bicep).toContain("containerSecretName: 'ebay-mcp-bearer'");
+    expect(bicep).toContain("param bearerSecretName string = 'ebay-mcp-rw-bearer'");
+    expect(bicep).toContain('containerSecretName: bearerSecretName');
+    expect(bicep).toContain('keyVaultSecretName: bearerSecretName');
     expect(bicep).toContain("envVar: 'MCP_AUTH_TOKEN'");
+    expect(bicep).not.toContain("keyVaultSecretName: 'ebay-mcp-bearer'");
     expect(bicep).toContain("name: 'MCP_REQUIRE_BEARER'");
     expect(bicep).toContain("value: 'true'");
     expect(bicep).toContain("value: 'memory'");
@@ -67,6 +70,8 @@ describe('write Container App template', () => {
     expect(workflow).toContain('az acr build');
     expect(workflow).toContain('az deployment group create');
     expect(workflow).toContain('infra/main.bicep');
+    expect(workflow).toContain('bearerSecretName="${BEARER_SECRET_NAME}"');
+    expect(workflow).toContain('BEARER_SECRET_NAME: ebay-mcp-rw-bearer');
     expect(workflow).toContain('environment: fls-ebay-mcp-rw');
     expect(workflow).toContain('--registry flsebaymcpacr');
     expect(workflow).toContain('--resource-group fls-ebay-mcp-rg');
@@ -77,7 +82,10 @@ describe('write Container App template', () => {
     expect(docs).toContain('repo:fanlatinosoccer/ebay-mcp:environment:fls-ebay-mcp-rw');
     expect(docs).toContain('https://token.actions.githubusercontent.com');
     expect(docs).toContain('api://AzureADTokenExchange');
+    expect(docs).toContain('ebay-mcp-rw-bearer');
     expect(docs).toContain('ebay-mcp-bearer');
+    expect(docs).toContain('az keyvault secret set');
+    expect(docs).toContain('az containerapp revision restart');
     expect(docs).toContain('MCP_AUTH_TOKEN');
     expect(docs).toContain('start-mcp.sh');
     expect(docs).toContain('tools/list');

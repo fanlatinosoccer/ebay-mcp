@@ -4,7 +4,7 @@
  * Checks `/health`, a 401 on `/` without a bearer token, then `initialize` and
  * `tools/list`. It never sends `tools/call`.
  *
- * Usage (token from Key Vault secret `ebay-mcp-bearer`; do not commit it):
+ * Usage (token from Key Vault secret `ebay-mcp-rw-bearer`; do not commit it):
  *   MCP_URL=https://<fqdn> MCP_AUTH_TOKEN=<bearer> pnpm smoke:azure-write
  */
 

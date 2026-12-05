@@ -63,27 +63,72 @@ Grant that app registration:
 
 The template references existing resources. It does not modify `fls-ebay-mcp`.
 
-### 3. Key Vault secret for the API key
+### 3. Key Vault secret for the write API key
 
-The MCP bearer is the existing Key Vault secret **`ebay-mcp-bearer`**. The
-Container App secret of the same name is injected as `MCP_AUTH_TOKEN`. Confirm
-that secret exists and that its value is the bearer clients will send. If it
-is missing, create it in Key Vault. Do not copy the value into git, GitHub
-Actions, or an env file in this repo.
+Create Key Vault secret **`ebay-mcp-rw-bearer`** before the first deploy. The
+write app binds `MCP_AUTH_TOKEN` to that secret. `bearerSecretName` in
+`infra/main.bicep` defaults to `ebay-mcp-rw-bearer`, and the workflow passes
+that name. Do not point this app at **`ebay-mcp-bearer`**. That secret is the
+read-only app's bearer. Reusing it lets a read-only client call the write app.
 
-The write app also references the same eBay secrets as the read-only app, via
-user-assigned identity `fls-ebay-mcp-id`:
+The value stays in Key Vault. Do not copy it into git, GitHub Actions, or an
+env file in this repo. The command reads the value from a local file that is
+not committed:
+
+```bash
+az keyvault secret set \
+  --vault-name <vault-name> \
+  --name ebay-mcp-rw-bearer \
+  --file <path-to-bearer-file>
+```
+
+`fls-ebay-mcp-id` needs Key Vault **Get** on `ebay-mcp-rw-bearer`. The write
+app uses that existing identity. A vault-scoped Get already covers the new
+secret. A per-secret Get does not: add `ebay-mcp-rw-bearer`. No new identity
+is created. The identity also needs `AcrPull` on `flsebaymcpacr`.
+
+The eBay client id, client secret, and user refresh token stay the same Key
+Vault secrets as the read-only app. Only the bearer is separate:
 
 | Container App secret name | Key Vault secret name | Env var |
 | --- | --- | --- |
-| `ebay-mcp-bearer` | `ebay-mcp-bearer` | `MCP_AUTH_TOKEN` |
+| `ebay-mcp-rw-bearer` | `ebay-mcp-rw-bearer` | `MCP_AUTH_TOKEN` |
 | `ebay-client-id` | `ebay-client-id` | `EBAY_CLIENT_ID` |
 | `ebay-client-secret` | `ebay-client-secret` | `EBAY_CLIENT_SECRET` |
 | `ebay-user-refresh-token` | `ebay-user-refresh-token` | `EBAY_USER_REFRESH_TOKEN` |
 
-`fls-ebay-mcp-id` already needs Key Vault **Get** on those secrets and
-`AcrPull` on `flsebaymcpacr`, because the read-only app uses the same
-identity. No new identity is created.
+#### Rotate the write bearer
+
+Write a new version of Key Vault secret `ebay-mcp-rw-bearer`. Leave the
+read-only secret `ebay-mcp-bearer` unchanged. Do not print the value.
+
+```bash
+az keyvault secret set \
+  --vault-name <vault-name> \
+  --name ebay-mcp-rw-bearer \
+  --file <path-to-new-bearer-file>
+```
+
+The template's Key Vault URL has no secret version, so Container Apps reads
+the latest version and restarts active revisions that inject it. That refresh
+can take up to 30 minutes. To apply the new bearer immediately, restart the
+active revision. This app runs one replica, so the restart drops in-flight
+MCP sessions until `/health` passes.
+
+```bash
+revision="$(az containerapp revision list \
+  --name fls-ebay-mcp-rw \
+  --resource-group fls-ebay-mcp-rg \
+  --query "[?properties.active].name | [0]" \
+  --output tsv)"
+
+az containerapp revision restart \
+  --name fls-ebay-mcp-rw \
+  --resource-group fls-ebay-mcp-rg \
+  --revision "$revision"
+```
+
+After the revision is healthy, send the new bearer from write clients.
 
 ## Runtime settings
 
@@ -121,7 +166,7 @@ The workflow file is `.github/workflows/deploy-azure-write.yml`. It runs
 
 After the deployment output prints `mcpUrl`, point the write connector at that
 HTTPS URL. Send the bearer on every MCP request. The value is the Key Vault
-secret `ebay-mcp-bearer`. The placeholder below is not a real token.
+secret `ebay-mcp-rw-bearer`. The placeholder below is not a real token.
 
 ```json
 {
@@ -129,7 +174,7 @@ secret `ebay-mcp-bearer`. The placeholder below is not a real token.
     "ebay-fls": {
       "url": "https://<container-app-fqdn>/",
       "headers": {
-        "Authorization": "Bearer <value of Key Vault secret ebay-mcp-bearer>"
+        "Authorization": "Bearer <value of Key Vault secret ebay-mcp-rw-bearer>"
       }
     }
   }
@@ -146,7 +191,7 @@ create, publish, or update an eBay listing.
 
 ```bash
 MCP_URL='https://<container-app-fqdn>' \
-  MCP_AUTH_TOKEN='<value of Key Vault secret ebay-mcp-bearer>' \
+  MCP_AUTH_TOKEN='<value of Key Vault secret ebay-mcp-rw-bearer>' \
   pnpm smoke:azure-write
 ```
 
