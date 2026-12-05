@@ -44,16 +44,9 @@
     "policyId": "257269369024",
     "package": {
       "weight_oz": 8,
-      "dims_in": [
-        10,
-        8,
-        4
-      ]
+      "dims_in": [10, 8, 4]
     },
-    "domestic": [
-      "USPS Ground Advantage",
-      "UPS 3 Day Select"
-    ],
+    "domestic": ["USPS Ground Advantage", "UPS 3 Day Select"],
     "international": "eBay International Shipping"
   },
   "preferences": {

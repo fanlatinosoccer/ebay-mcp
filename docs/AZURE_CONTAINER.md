@@ -29,9 +29,11 @@ runs the full build so the interactive views are present.
 `Authorization: Bearer <MCP_AUTH_TOKEN>`. A missing or wrong token is `401`
 with `WWW-Authenticate: Bearer`.
 
-Startup logs `Authorization is DISABLED` when `OAUTH_ENABLED=false`. That line
-is the OAuth verifier. With `MCP_AUTH_TOKEN` set, an earlier line says
-`Static bearer auth enabled via MCP_AUTH_TOKEN`, and `/` still requires it.
+Startup logs `Static bearer auth enabled via MCP_AUTH_TOKEN` and
+`Authorization is ENABLED (static bearer via MCP_AUTH_TOKEN)` when
+`MCP_AUTH_TOKEN` is set. `OAUTH_ENABLED=false` skips the OAuth token verifier.
+`/` still requires the static bearer. The `Authorization is DISABLED` warning
+is only for a process with neither OAuth nor `MCP_AUTH_TOKEN`.
 
 ## Environment variables
 
@@ -104,3 +106,9 @@ mints an access token in memory and does not write it back. A new replica
 loads the same Key Vault refresh token. eBay usually omits a replacement
 refresh token on refresh. If a response ever rotates it, that new value stays
 in memory until the replica stops and is not written to Key Vault.
+
+## Write-enabled app
+
+`fls-ebay-mcp` stays read-only. The second app `fls-ebay-mcp-rw`
+(`EBAY_READ_ONLY=false`) is in [AZURE_CONTAINER_RW.md](./AZURE_CONTAINER_RW.md).
+Deploying that app does not change this one.

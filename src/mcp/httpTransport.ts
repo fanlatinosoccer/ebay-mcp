@@ -57,9 +57,63 @@ export interface HttpTransportConfig {
    * `Authorization: Bearer <token>` and skip the OAuth token verifier.
    */
   staticAuthToken?: string;
+  /**
+   * When true, creating the app throws unless `staticAuthToken` is non-blank.
+   * Set from `MCP_REQUIRE_BEARER` so a write deployment cannot boot open.
+   */
+  requireStaticBearer?: boolean;
 }
 
 const LOOPBACK_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
+
+/**
+ * Whether `MCP_REQUIRE_BEARER` demands a non-blank `MCP_AUTH_TOKEN` before listen.
+ *
+ * Accepts `true`, `1`, and `yes` (case-insensitive). Any other value, including
+ * unset, leaves the existing behavior: static bearer auth is on only when
+ * `MCP_AUTH_TOKEN` is set.
+ *
+ * @param env - Environment map to read. Callers pass `process.env` or a test double.
+ * @returns `true` when a missing static bearer must refuse startup.
+ *
+ * @example
+ * ```ts
+ * isRequireStaticBearerEnabled({ MCP_REQUIRE_BEARER: 'true' }); // true
+ * isRequireStaticBearerEnabled({}); // false
+ * ```
+ */
+export const isRequireStaticBearerEnabled = (env: NodeJS.ProcessEnv): boolean => {
+  const raw = env.MCP_REQUIRE_BEARER?.trim().toLowerCase();
+  return raw === 'true' || raw === '1' || raw === 'yes';
+};
+
+/**
+ * Refuse to build the HTTP app when bearer auth was required and the token is blank.
+ *
+ * `/health` stays unauthenticated either way. This guard only stops the process
+ * from serving MCP routes with no credential when the deployment asked for one.
+ *
+ * @param config - Transport config, including the optional static token.
+ * @throws Error when `requireStaticBearer` is set and `staticAuthToken` is blank.
+ *
+ * @example
+ * ```ts
+ * assertStaticBearerConfigured({ requireStaticBearer: true, staticAuthToken: 'token' });
+ * ```
+ */
+export const assertStaticBearerConfigured = (
+  config: Pick<HttpTransportConfig, 'requireStaticBearer' | 'staticAuthToken'>,
+): void => {
+  if (!config.requireStaticBearer) {
+    return;
+  }
+  if (config.staticAuthToken?.trim()) {
+    return;
+  }
+  throw new Error(
+    'MCP_AUTH_TOKEN must be set when MCP_REQUIRE_BEARER is enabled. Refusing to start the HTTP MCP server without static bearer auth.',
+  );
+};
 
 const parseCorsOrigins = (value: string | undefined): (string | RegExp)[] => {
   const origins = (value || '')
@@ -107,6 +161,7 @@ export const createHttpTransportConfigFromEnv = (env: NodeJS.ProcessEnv): HttpTr
   corsOrigins: parseCorsOrigins(env.MCP_CORS_ORIGINS),
   projectRoot: getProjectRoot(),
   staticAuthToken: env.MCP_AUTH_TOKEN,
+  requireStaticBearer: isRequireStaticBearerEnabled(env),
 });
 
 /**
@@ -296,6 +351,8 @@ function sendInvalidSession(response: Response): void {
 export const createHttpMcpApp = async (
   config: HttpTransportConfig,
 ): Promise<express.Application> => {
+  assertStaticBearerConfigured(config);
+
   const app = express();
   const serverUrl = getHttpServerUrl(config);
   const ebayConfig = config.ebayConfig ?? getEbayConfig();

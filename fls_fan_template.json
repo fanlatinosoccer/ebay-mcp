@@ -75,9 +75,12 @@
     }
   },
   "alternate_fulfillment_policies": [
-    {"fulfillmentPolicyId": "246232238024", "name": "Jerseys | 2026 Soccer Jersey Flat Rate"},
-    {"fulfillmentPolicyId": "255930873024", "name": "PROMO Jerseys | 2026 Soccer Jersey UPS Ground Shipping"},
-    {"fulfillmentPolicyId": "260082674024", "name": "Jerseys | 2026 Soccer Jersey Flat Rate Copy"}
+    { "fulfillmentPolicyId": "246232238024", "name": "Jerseys | 2026 Soccer Jersey Flat Rate" },
+    {
+      "fulfillmentPolicyId": "255930873024",
+      "name": "PROMO Jerseys | 2026 Soccer Jersey UPS Ground Shipping"
+    },
+    { "fulfillmentPolicyId": "260082674024", "name": "Jerseys | 2026 Soccer Jersey Flat Rate Copy" }
   ],
   "default_item_specifics": {
     "Brand": ["adidas"],
@@ -125,12 +128,21 @@
   ],
   "mcp_draft_workflow": {
     "path": "inventory_rest",
-    "do_not_call_until_approved": ["ebay_publish_offer", "ebay_bulk_publish_offer", "ebay_create_listing"],
+    "do_not_call_until_approved": [
+      "ebay_publish_offer",
+      "ebay_bulk_publish_offer",
+      "ebay_create_listing"
+    ],
     "steps": [
       {
         "tool": "ebay_create_inventory_location",
         "when": "once if locations empty",
-        "required": ["merchantLocationKey", "body.location.address", "body.name", "body.merchantLocationStatus"]
+        "required": [
+          "merchantLocationKey",
+          "body.location.address",
+          "body.name",
+          "body.merchantLocationStatus"
+        ]
       },
       {
         "tool": "ebay_upload_images",
@@ -149,8 +161,8 @@
           "body.product.aspects": "{{default_item_specifics with Player filled}}",
           "body.product.imageUrls": "{{IMAGE_URLS}}",
           "body.packageWeightAndSize": {
-            "dimensions": {"height": 1, "length": 15, "width": 12, "unit": "INCH"},
-            "weight": {"value": 8, "unit": "OUNCE"},
+            "dimensions": { "height": 1, "length": 15, "width": 12, "unit": "INCH" },
+            "weight": { "value": 8, "unit": "OUNCE" },
             "packageType": "PACKAGE_THICK_ENVELOPE"
           }
         }
@@ -167,12 +179,12 @@
           "body.listingDescription": "{{description_html}}",
           "body.listingDuration": "GTC",
           "body.merchantLocationKey": "{{merchantLocationKey}}",
-          "body.pricingSummary.price": {"currency": "USD", "value": "115.00"},
+          "body.pricingSummary.price": { "currency": "USD", "value": "115.00" },
           "body.listingPolicies": {
             "fulfillmentPolicyId": "257269369024",
             "paymentPolicyId": "188273655024",
             "returnPolicyId": "197981466024",
-            "bestOfferTerms": {"bestOfferEnabled": true}
+            "bestOfferTerms": { "bestOfferEnabled": true }
           }
         },
         "returns": "offerId (status UNPUBLISHED)"
@@ -184,7 +196,7 @@
       },
       {
         "tool": "ebay_publish_offer",
-        "required_fields": {"offerId": "{{offerId}}"},
+        "required_fields": { "offerId": "{{offerId}}" },
         "warning": "GOES LIVE. Only after Charlie confirms."
       }
     ],
@@ -196,7 +208,7 @@
         "item": {
           "Title": "{{title}}",
           "Description": "{{description_html}}",
-          "PrimaryCategory": {"CategoryID": "2887"},
+          "PrimaryCategory": { "CategoryID": "2887" },
           "StartPrice": "115.00",
           "ConditionID": "1000",
           "Country": "US",
@@ -206,14 +218,14 @@
           "Quantity": "1",
           "ListingDuration": "GTC",
           "DispatchTimeMax": "0",
-          "PictureDetails": {"PictureURL": ["{{IMAGE_URLS}}"]},
-          "ItemSpecifics": {"NameValueList": "{{default_item_specifics}}"},
+          "PictureDetails": { "PictureURL": ["{{IMAGE_URLS}}"] },
+          "ItemSpecifics": { "NameValueList": "{{default_item_specifics}}" },
           "SellerProfiles": {
-            "SellerShippingProfile": {"ShippingProfileID": "257269369024"},
-            "SellerReturnProfile": {"ReturnProfileID": "197981466024"},
-            "SellerPaymentProfile": {"PaymentProfileID": "188273655024"}
+            "SellerShippingProfile": { "ShippingProfileID": "257269369024" },
+            "SellerReturnProfile": { "ReturnProfileID": "197981466024" },
+            "SellerPaymentProfile": { "PaymentProfileID": "188273655024" }
           },
-          "BestOfferDetails": {"BestOfferEnabled": "true"},
+          "BestOfferDetails": { "BestOfferEnabled": "true" },
           "ShippingPackageDetails": {
             "PackageDepth": "1",
             "PackageLength": "15",

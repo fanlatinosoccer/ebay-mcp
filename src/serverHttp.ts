@@ -63,15 +63,24 @@ function logStartupUrls(serverUrl: string): void {
   );
   serverLogger.info(`Health check: ${serverUrl}/health`);
 
+  if (CONFIG.staticAuthToken?.trim()) {
+    serverLogger.info('Authorization is ENABLED (static bearer via MCP_AUTH_TOKEN)');
+    serverLogger.info(
+      'MCP routes require Authorization: Bearer <MCP_AUTH_TOKEN>. /health stays open.',
+    );
+    return;
+  }
+
   if (CONFIG.authEnabled) {
     serverLogger.info('Authorization is ENABLED');
     serverLogger.info('Clients must provide valid Bearer tokens to access MCP endpoints');
-  } else {
-    serverLogger.warn('Authorization is DISABLED');
-    serverLogger.warn(
-      'Set OAUTH_ENABLED=true (or remove OAUTH_ENABLED=false) to enable OAuth protection',
-    );
+    return;
   }
+
+  serverLogger.warn('Authorization is DISABLED');
+  serverLogger.warn(
+    'Set OAUTH_ENABLED=true (or remove OAUTH_ENABLED=false) to enable OAuth protection, or set MCP_AUTH_TOKEN for static bearer auth',
+  );
 }
 
 async function main(): Promise<void> {

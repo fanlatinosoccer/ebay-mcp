@@ -1,0 +1,133 @@
+name: Deploy Azure write MCP
+
+# Manual deploy of the write-enabled Container App fls-ebay-mcp-rw.
+# Does not deploy, update, or restart the read-only app fls-ebay-mcp.
+# OIDC only. No client secret and no eBay or bearer token is stored in GitHub.
+# The federated credential is documented in docs/AZURE_CONTAINER_RW.md and is
+# not created by this workflow.
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: ACR image tag. Leave empty to use the full git SHA.
+        required: false
+        default: ''
+        type: string
+      what_if:
+        description: Preview the Bicep deployment. Skips the ACR build and does not change Azure.
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: fls-ebay-mcp-rw
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and deploy fls-ebay-mcp-rw
+    runs-on: ubuntu-latest
+    environment: fls-ebay-mcp-rw
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Require GitHub configuration variables
+        env:
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          AZURE_KEY_VAULT_URI: ${{ vars.AZURE_KEY_VAULT_URI }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID AZURE_KEY_VAULT_URI; do
+            if [ -z "${!name}" ]; then
+              echo "Missing GitHub variable ${name}. See docs/AZURE_CONTAINER_RW.md."
+              missing=1
+            fi
+          done
+          test "${missing}" -eq 0
+          case "${AZURE_KEY_VAULT_URI}" in
+            https://*.vault.azure.net|https://*.vault.azure.net/) ;;
+            *)
+              echo "AZURE_KEY_VAULT_URI must be a Key Vault base URI (https://<vault-name>.vault.azure.net), not a secret URL or a secret value."
+              exit 1
+              ;;
+          esac
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Resolve image tag
+        id: tag
+        env:
+          INPUT_TAG: ${{ inputs.image_tag }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ -n "${INPUT_TAG}" ]; then
+            tag="${INPUT_TAG}"
+          else
+            tag="${SHA}"
+          fi
+          case "${tag}" in
+            *[!A-Za-z0-9._-]*|'')
+              echo "image tag must be non-empty and contain only letters, numbers, dots, underscores, and hyphens."
+              exit 1
+              ;;
+          esac
+          echo "value=${tag}" >> "${GITHUB_OUTPUT}"
+
+      - name: Build image in ACR
+        if: ${{ inputs.what_if != 'true' }}
+        env:
+          IMAGE_TAG: ${{ steps.tag.outputs.value }}
+        run: |
+          set -euo pipefail
+          az acr build \
+            --registry flsebaymcpacr \
+            --image "ebay-mcp:${IMAGE_TAG}" \
+            --file Dockerfile.azure \
+            .
+
+      - name: Deploy write container app
+        if: ${{ inputs.what_if != 'true' }}
+        env:
+          IMAGE_TAG: ${{ steps.tag.outputs.value }}
+          KEY_VAULT_URI: ${{ vars.AZURE_KEY_VAULT_URI }}
+        run: |
+          set -euo pipefail
+          az deployment group create \
+            --resource-group fls-ebay-mcp-rg \
+            --name fls-ebay-mcp-rw \
+            --template-file infra/main.bicep \
+            --parameters \
+              imageTag="${IMAGE_TAG}" \
+              keyVaultUri="${KEY_VAULT_URI}" \
+            --query properties.outputs \
+            --output json
+
+      - name: Preview write container app
+        if: ${{ inputs.what_if == 'true' }}
+        env:
+          IMAGE_TAG: ${{ steps.tag.outputs.value }}
+          KEY_VAULT_URI: ${{ vars.AZURE_KEY_VAULT_URI }}
+        run: |
+          set -euo pipefail
+          az deployment group what-if \
+            --resource-group fls-ebay-mcp-rg \
+            --name fls-ebay-mcp-rw \
+            --template-file infra/main.bicep \
+            --parameters \
+              imageTag="${IMAGE_TAG}" \
+              keyVaultUri="${KEY_VAULT_URI}"

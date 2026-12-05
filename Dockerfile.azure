@@ -1,4 +1,5 @@
-# Read-only HTTP MCP image for Azure Container Apps (stage 1).
+# HTTP MCP image for Azure Container Apps.
+# EBAY_READ_ONLY is a runtime env var: true on fls-ebay-mcp, false on fls-ebay-mcp-rw.
 # Do not pass secrets as build args. Azure injects them at runtime from Key Vault.
 # The repository Dockerfile is unchanged and remains the image for other hosts.
 
