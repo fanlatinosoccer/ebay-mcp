@@ -14,6 +14,21 @@ import { selectionRuleSchema } from './campaigns.js';
 // ============================================================================
 
 /**
+ * Coded-coupon savings cap. eBay requires this Amount for `CODED_COUPON`
+ * (permitted values 1-1000; the currency must match `budget`). `value` is
+ * forwarded as a string or a number, with no coercion.
+ *
+ * Sell Marketing OpenAPI puts the field on `DiscountRule`. It is also accepted
+ * on `discountBenefit` so a nested cap is not stripped before the request.
+ */
+const maxDiscountAmountSchema = z.object({
+  value: z
+    .union([z.string(), z.number()])
+    .describe('Cap from 1 to 1000 in the promotion currency. Sent unchanged.'),
+  currency: z.string().describe('ISO 4217 code. Must match budget.currency for CODED_COUPON.'),
+});
+
+/**
  * Validates the Marketing API discount benefit model.
  */
 export const discountBenefitSchema = z.object({
@@ -21,6 +36,9 @@ export const discountBenefitSchema = z.object({
   amountOffOrder: amountSchema.optional(),
   percentageOffItem: z.string().optional(),
   percentageOffOrder: z.string().optional(),
+  maxDiscountAmount: maxDiscountAmountSchema
+    .optional()
+    .describe('Nested CODED_COUPON cap, forwarded unchanged. eBay reads the rule-level field.'),
 });
 
 /**
@@ -48,6 +66,11 @@ export const discountSpecificationSchema = z.object({
 export const discountRuleSchema = z.object({
   discountBenefit: discountBenefitSchema.optional(),
   discountSpecification: discountSpecificationSchema.optional(),
+  maxDiscountAmount: maxDiscountAmountSchema
+    .optional()
+    .describe(
+      'Required by eBay for CODED_COUPON. Buyer savings cap (1-1000). Currency must match budget.',
+    ),
   ruleOrder: z.number().optional(),
 });
 
