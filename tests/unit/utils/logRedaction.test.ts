@@ -38,6 +38,7 @@ describe('log redaction', () => {
       list: [{ password: 'jkl', name: 'kept' }],
       headers: { Authorization: 'Bearer mno', 'x-api-key': 'pqr' },
       hint: 'The configured EBAY_USER_REFRESH_TOKEN may be invalid or expired',
+      files: [{ fileId: 'F-1', fileData: 'RETURNFILEB64', resizedFileData: 'RESIZEDB64' }],
     };
 
     expect(redactSecretFields(meta)).toEqual({
@@ -47,6 +48,7 @@ describe('log redaction', () => {
       list: [{ password: '[REDACTED]', name: 'kept' }],
       headers: { Authorization: '[REDACTED]', 'x-api-key': '[REDACTED]' },
       hint: 'The configured EBAY_USER_REFRESH_TOKEN may be invalid or expired',
+      files: [{ fileId: 'F-1', fileData: '[REDACTED]', resizedFileData: '[REDACTED]' }],
     });
   });
 

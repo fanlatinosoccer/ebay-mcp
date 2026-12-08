@@ -1,6 +1,8 @@
 const REDACTED = '[REDACTED]';
 const URL_CREDENTIALS = /\/\/[^\s/@]+@/g;
 const SECRET_KEY = /secret|password|token|authorization|cookie|api.?key/i;
+/** Base64 return-file bodies. Never write these into logs, even truncated. */
+const BINARY_FIELD = /^(filedata|resizedfiledata)$/i;
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype;
@@ -20,7 +22,7 @@ export const redactSecretFields = (value: unknown): unknown => {
   }
   const fields = Object.entries(value).map(([key, field]) => [
     key,
-    SECRET_KEY.test(key) ? REDACTED : redactSecretFields(field),
+    SECRET_KEY.test(key) || BINARY_FIELD.test(key) ? REDACTED : redactSecretFields(field),
   ]);
   return Object.fromEntries(fields);
 };

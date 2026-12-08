@@ -1,12 +1,17 @@
+import type { EbaySellerApi } from '@/api/ebaySellerApi.js';
 import { getRequiredScopesForTool } from '@/auth/scopeUtils.js';
 import { isReadOnlyTool } from '@/mcp/readOnlyFilter.js';
 import { toolCategories } from '@/tools/categories/index.js';
+import { ToolInputError } from '@/tools/defineTool.js';
 import { getToolDefinitions } from '@/tools/index.js';
-import { describe, expect, it } from 'vitest';
+import { formatReturnFiles } from '@/tools/returnFiles.js';
+import { Effect } from 'effect';
+import { describe, expect, it, vi } from 'vitest';
 
 const POST_ORDER_TOOLS = [
   'ebay_search_post_order_returns',
   'ebay_get_post_order_return',
+  'ebay_get_post_order_return_files',
   'ebay_search_post_order_inquiries',
   'ebay_get_post_order_inquiry',
   'ebay_search_post_order_cases',
@@ -43,6 +48,44 @@ describe('Post-Order read tools', () => {
   it('does not register Post-Order write tools', () => {
     const names = [...definitions.keys()];
     expect(names.some((name) => POST_ORDER_WRITE_NAME.test(name))).toBe(false);
+  });
+
+  it('requires a return id and formats mocked return files as images', async () => {
+    const entry = fulfillment?.entries.find(
+      (item) => item.definition.name === 'ebay_get_post_order_return_files',
+    );
+    if (!entry?.formatResult) {
+      throw new Error('return files tool is not registered');
+    }
+
+    const document = {
+      files: [
+        {
+          fileId: 'F-1',
+          fileName: 'front.jpg',
+          filePurpose: 'ITEM_RELATED',
+          submitter: 'BUYER',
+          fileStatus: 'PUBLISHED',
+          fileFormat: 'JPEG',
+          fileData: 'JPEG_PAYLOAD_abc',
+        },
+      ],
+    };
+    const getReturnFiles = vi.fn(() => Effect.succeed(document));
+    const api = { postOrder: { getReturnFiles } } as unknown as EbaySellerApi;
+
+    expect(() => entry.handler(api, {})).toThrow(ToolInputError);
+    expect(() => entry.handler(api, { returnId: ' ' })).toThrow(ToolInputError);
+    expect(() => entry.handler(api, { returnId: 'R-1', preferResized: 'yes' })).toThrow(
+      ToolInputError,
+    );
+    await expect(
+      entry.handler(api, { returnId: 'R-1', marketplaceId: 'EBAY_DE', preferResized: false }),
+    ).resolves.toBe(document);
+    expect(getReturnFiles).toHaveBeenCalledWith('R-1', 'EBAY_DE');
+    expect(entry.formatResult(document, { returnId: 'R-1', preferResized: false })).toEqual(
+      formatReturnFiles(document, { returnId: 'R-1', preferResized: false }),
+    );
   });
 });
 

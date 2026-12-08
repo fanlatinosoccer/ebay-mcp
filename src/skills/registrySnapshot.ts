@@ -18,7 +18,7 @@ const FAMILY_BLURBS: Record<string, string> = {
   feed: 'Asynchronous order, inventory, and customer-service-metric feed tasks, schedules, and files',
   stores: 'eBay Store details, store categories, and category task status',
   fulfillment:
-    'Orders, shipping fulfillments, refunds, payment disputes, and read-only Post-Order returns, inquiries, and cases',
+    'Orders, shipping fulfillments, refunds, payment disputes, and read-only Post-Order returns, return files, inquiries, and cases',
   logistics: 'Shipping quotes, label purchase, and shipments (limited-release Logistics API)',
   marketing: 'Promoted Listings campaigns, ads, promotions, and marketing reports',
   analytics: 'Seller standards, traffic reports, and customer-service metrics',
