@@ -41,6 +41,22 @@ describe('HTTP logging', () => {
     expect(logged).toContain('"access_token":"[REDACTED]"');
     expect(logged).not.toContain('tok-123');
   });
+
+  it('redacts return-file base64 even when the body is small enough to log in full', () => {
+    const http = vi.spyOn(apiLogger, 'http').mockImplementation(() => {});
+    const payload = 'RETURNFILEB64PAYLOAD';
+    const resized = 'RESIZEDFILEB64PAYLOAD';
+
+    logResponse(200, 'OK', {
+      files: [{ fileId: 'F-1', fileFormat: 'JPEG', fileData: payload, resizedFileData: resized }],
+    });
+
+    const logged = JSON.stringify(http.mock.calls[0]?.[1]);
+    expect(logged).toContain('F-1');
+    expect(logged).toContain('[REDACTED]');
+    expect(logged).not.toContain(payload);
+    expect(logged).not.toContain(resized);
+  });
 });
 
 describe('component logger', () => {

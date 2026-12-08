@@ -42,11 +42,13 @@ import {
 import {
   getPostOrderCaseInputSchema,
   getPostOrderInquiryInputSchema,
+  getPostOrderReturnFilesInputSchema,
   getPostOrderReturnInputSchema,
   searchPostOrderCasesInputSchema,
   searchPostOrderInquiriesInputSchema,
   searchPostOrderReturnsInputSchema,
 } from '@/schemas/fulfillment/postOrder.js';
+import { formatReturnFiles } from '@/tools/returnFiles.js';
 import { Effect } from 'effect';
 
 /** Default number of recent orders scanned by cancellation/refund helpers. */
@@ -314,6 +316,19 @@ export const fulfillmentEntries: ToolEntry[] = [
     inputSchema: getPostOrderReturnInputSchema.shape,
     annotations: { readOnlyHint: true },
     handler: (api, args) => Effect.runPromise(api.postOrder.getReturn(args)),
+  }),
+  defineTool({
+    name: 'ebay_get_post_order_return_files',
+    description: `Download files attached to a Post-Order return (GET /post-order/v2/return/{returnId}/files). JPEG, PNG, and GIF are returned as images. PDF and other formats are embedded resources. Files over 5 MB decoded, and files that would push the result over 15 MB, are skipped and named in text. preferResized uses resizedFileData when eBay sent it. File bytes are not logged. ${POST_ORDER_AUTH_NOTE}`,
+    inputSchema: getPostOrderReturnFilesInputSchema.shape,
+    annotations: { readOnlyHint: true },
+    handler: (api, args) =>
+      Effect.runPromise(api.postOrder.getReturnFiles(args.returnId, args.marketplaceId)),
+    formatResult: (document, args) =>
+      formatReturnFiles(document, {
+        returnId: args.returnId,
+        preferResized: args.preferResized === true,
+      }),
   }),
   defineTool({
     name: 'ebay_search_post_order_inquiries',

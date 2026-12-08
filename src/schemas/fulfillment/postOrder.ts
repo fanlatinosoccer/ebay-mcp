@@ -81,6 +81,26 @@ export const getPostOrderReturnInputSchema = z.object({
   returnId: nonempty.describe('Return ID from ebay_search_post_order_returns.'),
 });
 
+/**
+ * Input for GET /post-order/v2/return/{returnId}/files.
+ *
+ * `preferResized` is a tool option. It is not an eBay query parameter: the
+ * response always includes `fileData`, and `resizedFileData` when eBay has one.
+ *
+ * @see https://developer.ebay.com/Devzone/post-order/post-order_v2_return-returnId_files__get.html
+ */
+export const getPostOrderReturnFilesInputSchema = getPostOrderReturnInputSchema.extend({
+  returnId: nonempty.describe(
+    'Return ID from ebay_search_post_order_returns or ebay_get_post_order_return.',
+  ),
+  preferResized: z
+    .boolean()
+    .optional()
+    .describe(
+      'When true, use resizedFileData if eBay included it. Otherwise use the original fileData.',
+    ),
+});
+
 /** Input for GET /post-order/v2/inquiry/search. */
 export const searchPostOrderInquiriesInputSchema = z.object({
   ...searchFields,

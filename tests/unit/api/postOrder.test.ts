@@ -60,6 +60,48 @@ describe('PostOrderApi', () => {
     );
   });
 
+  it('gets return files and encodes the id', async () => {
+    const files = {
+      files: [
+        {
+          fileId: 'F-1',
+          fileFormat: 'JPEG',
+          fileData: 'QUJDRA==',
+          filePurpose: 'ITEM_RELATED',
+          submitter: 'BUYER',
+          fileStatus: 'PUBLISHED',
+        },
+      ],
+    };
+    client.get.mockResolvedValue(files);
+
+    expect(await Effect.runPromise(postOrder.getReturnFiles('R/1', 'EBAY_DE'))).toBe(files);
+    expect(client.get).toHaveBeenCalledWith(
+      '/post-order/v2/return/R%2F1/files',
+      undefined,
+      iaf('EBAY_DE'),
+    );
+  });
+
+  it('gets return files with the configured marketplace when none is passed', async () => {
+    client.getConfig.mockReturnValue({ environment: 'production', marketplaceId: 'EBAY_GB' });
+
+    await Effect.runPromise(postOrder.getReturnFiles('R-2'));
+
+    expect(client.get).toHaveBeenCalledWith(
+      '/post-order/v2/return/R-2/files',
+      undefined,
+      iaf('EBAY_GB'),
+    );
+  });
+
+  it('fails with a tagged input error when the return files id is blank', async () => {
+    const error = await Effect.runPromise(Effect.flip(postOrder.getReturnFiles(' ')));
+
+    expect(error._tag).toBe('EndpointInputError');
+    expect(client.get).not.toHaveBeenCalled();
+  });
+
   it('searches INR and SNAD inquiries', async () => {
     await Effect.runPromise(
       postOrder.searchInquiries({

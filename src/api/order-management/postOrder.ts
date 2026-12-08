@@ -117,7 +117,7 @@ const caseSearchQuery = (input: SearchCasesInput): QueryParams | undefined =>
   });
 
 /**
- * Read-only Post-Order v2 calls: return search/get, inquiry search/get, and
+ * Read-only Post-Order v2 calls: return search/get/files, inquiry search/get, and
  * case-management search/get. No respond, refund, or escalate methods.
  */
 export class PostOrderApi {
@@ -164,6 +164,38 @@ export class PostOrderApi {
       const validated = yield* decodeEndpointInputEffect(getPostOrderReturnInputSchema, input);
       const path = `${BASE_PATH}/return/${encodeURIComponent(validated.returnId)}`;
       return yield* postOrderGet<PostOrderDocument>(
+        client,
+        path,
+        undefined,
+        validated.marketplaceId,
+      );
+    });
+  };
+
+  /**
+   * Retrieves files attached to a return. `fileData` is base64 and is always
+   * returned; `resizedFileData` is present when eBay resized the file.
+   * Callers must not log either field.
+   *
+   * @param returnId - Return ID from search or get return.
+   * @param marketplaceId - Optional `X-EBAY-C-MARKETPLACE-ID` override.
+   * @returns An Effect that succeeds with eBay's GetFileResponse.
+   *
+   * @see https://developer.ebay.com/Devzone/post-order/post-order_v2_return-returnId_files__get.html
+   */
+  public getReturnFiles = (
+    returnId: string,
+    marketplaceId?: string,
+  ): Effect.Effect<ReturnFilesResponse, EbayApiError | EndpointInputError> => {
+    const client = this.client;
+
+    return Effect.gen(function* () {
+      const validated = yield* decodeEndpointInputEffect(getPostOrderReturnInputSchema, {
+        returnId,
+        marketplaceId,
+      });
+      const path = `${BASE_PATH}/return/${encodeURIComponent(validated.returnId)}/files`;
+      return yield* postOrderGet<ReturnFilesResponse>(
         client,
         path,
         undefined,
@@ -272,4 +304,25 @@ export class PostOrderApi {
       );
     });
   };
+}
+
+/**
+ * One file from GET /post-order/v2/return/{returnId}/files.
+ * `fileData` and `resizedFileData` are base64. Do not log them.
+ */
+export interface ReturnFileRecord {
+  fileId?: string;
+  fileFormat?: string;
+  fileName?: string;
+  filePurpose?: string;
+  fileStatus?: string;
+  submitter?: string;
+  fileData?: string;
+  resizedFileData?: string;
+  secureUrl?: string;
+}
+
+/** GetFileResponse. Binary fields must stay out of logs. */
+export interface ReturnFilesResponse {
+  files?: ReturnFileRecord[];
 }
