@@ -124,6 +124,28 @@ it('revises a fixed-price listing', async () => {
   expect(revisedListing.ItemID).toBe('12345');
 });
 
+it('sends deletedFields as DeletedField siblings of Item and leaves the payload alone without them', async () => {
+  mockClient.execute.mockReturnValue(Effect.succeed({ Ack: 'Success', ItemID: '12345' }));
+
+  await Effect.runPromise(
+    api.reviseListing({
+      itemId: '12345',
+      fields: {},
+      deletedFields: ['Item.ListingDetails.BestOfferAutoAcceptPrice'],
+    }),
+  );
+  expect(mockClient.execute).toHaveBeenLastCalledWith('ReviseFixedPriceItem', {
+    Item: { ItemID: '12345' },
+    DeletedField: ['Item.ListingDetails.BestOfferAutoAcceptPrice'],
+  });
+
+  await Effect.runPromise(api.reviseListing({ itemId: '12345', fields: { Quantity: 10 } }));
+  expect(mockClient.execute).toHaveBeenLastCalledWith('ReviseFixedPriceItem', {
+    Item: { ItemID: '12345', Quantity: 10 },
+  });
+  expect(Object.keys(mockClient.execute.mock.calls.at(-1)?.[1] ?? {})).toEqual(['Item']);
+});
+
 it('fails reviseListing when itemId is missing', async () => {
   const error = await Effect.runPromise(Effect.flip(api.reviseListing({ itemId: '', fields: {} })));
 

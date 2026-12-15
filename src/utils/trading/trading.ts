@@ -35,6 +35,12 @@ export const reviseListingSchema = z.object({
   format: listingFormatSchema,
   itemId: z.string().describe('The eBay item ID to revise'),
   fields: z.record(z.unknown()).describe('Trading API Item fields to update'),
+  deletedFields: z
+    .array(z.string().min(1))
+    .optional()
+    .describe(
+      'Optional request-level DeletedField paths, e.g. "Item.ListingDetails.BestOfferAutoAcceptPrice". Each entry is sent as a DeletedField element next to Item to clear that field.',
+    ),
 });
 
 /** Input accepted by endListing. */
