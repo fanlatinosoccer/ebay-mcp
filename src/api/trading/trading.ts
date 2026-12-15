@@ -326,8 +326,10 @@ export class TradingApi {
         isCreate: false,
       });
 
+      const deletedFields = validatedInput.deletedFields;
       return yield* tradingClient.execute(tradingCallName('revise', format), {
         Item: { ...fields, ItemID: itemId },
+        ...(deletedFields && deletedFields.length > 0 ? { DeletedField: deletedFields } : {}),
       });
     });
   };

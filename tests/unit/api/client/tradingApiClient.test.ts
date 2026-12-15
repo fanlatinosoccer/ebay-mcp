@@ -71,6 +71,35 @@ it('builds XML request body from params', async () => {
   scope.done();
 });
 
+it('emits DeletedField elements as siblings of Item', async () => {
+  let body = '';
+  const scope = nock('https://api.ebay.com')
+    .post('/ws/api.dll', (requestXml: string) => {
+      body = requestXml;
+      return true;
+    })
+    .reply(
+      200,
+      `<?xml version="1.0" encoding="utf-8"?>
+      <ReviseFixedPriceItemResponse xmlns="urn:ebay:apis:eBLBaseComponents">
+        <Ack>Success</Ack>
+      </ReviseFixedPriceItemResponse>`,
+    );
+
+  await Effect.runPromise(
+    client.execute('ReviseFixedPriceItem', {
+      Item: { ItemID: '12345' },
+      DeletedField: ['Item.ListingDetails.BestOfferAutoAcceptPrice', 'Item.SubTitle'],
+    }),
+  );
+
+  const compact = body.replace(/\s+/g, '');
+  expect(compact).toContain(
+    '<Item><ItemID>12345</ItemID></Item><DeletedField>Item.ListingDetails.BestOfferAutoAcceptPrice</DeletedField><DeletedField>Item.SubTitle</DeletedField></ReviseFixedPriceItemRequest>',
+  );
+  scope.done();
+});
+
 it('fails with EbayApiError on eBay error response', async () => {
   nock('https://api.ebay.com')
     .post('/ws/api.dll')
